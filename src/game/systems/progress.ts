@@ -117,3 +117,34 @@ export const progress = {
         persist();
     }
 };
+
+/**
+ * Arcade (Oyun Salonu) results, saved separately from the story so neither can break the other.
+ * Arcade games never award poem clues.
+ */
+const ARCADE_KEY = 'classroom-quest:arcade:v1';
+
+interface ArcadeSave
+{
+    /** Wins per game id. */
+    wins: Record<string, number>;
+}
+
+function loadArcade (): ArcadeSave
+{
+    try { return { wins: {}, ...JSON.parse(localStorage.getItem(ARCADE_KEY) ?? '{}') }; }
+    catch { return { wins: {} }; }
+}
+
+const arcadeData = loadArcade();
+
+export const arcadeProgress = {
+    wins: (id: string) => arcadeData.wins[id] ?? 0,
+    get wonCount () { return Object.keys(arcadeData.wins).length; },
+    recordWin (id: string)
+    {
+        arcadeData.wins[id] = (arcadeData.wins[id] ?? 0) + 1;
+        try { localStorage.setItem(ARCADE_KEY, JSON.stringify(arcadeData)); }
+        catch { /* see persist() */ }
+    }
+};

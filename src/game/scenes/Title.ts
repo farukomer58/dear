@@ -1,4 +1,5 @@
 import { Scene } from 'phaser';
+import { ARCADE_UI } from '../config/arcade';
 import { STORY } from '../config/story';
 import { COLORS, GAME_WIDTH, chalkStyle } from '../config/theme';
 import { progress } from '../systems/progress';
@@ -49,6 +50,10 @@ export class Title extends Scene
         }
 
         createMuteButton(this, GAME_WIDTH - 80, 80);
+        // Every minigame, playable any time; it never touches the story progress
+        createButton(this, 230, 80, ARCADE_UI.menuButton, () => goTo(this, 'Arcade'), {
+            width: 380, height: 96, fontSize: 42, color: COLORS.secondary, shade: COLORS.secondaryDark
+        }).setDepth(40);
         if (progress.testUnlock) addTestBadge(this);
     }
 }

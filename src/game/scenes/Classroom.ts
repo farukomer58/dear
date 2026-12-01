@@ -4,7 +4,7 @@ import { COLORS, GAME_HEIGHT, GAME_WIDTH, chalkStyle, textStyle } from '../confi
 import { progress } from '../systems/progress';
 import { sfx } from '../systems/sfx';
 import {
-    addAsset, confetti, createButton, createMuteButton, createOverlay, createPanel, createPill, enterScene, goTo, speechBubble, typeText
+    addAsset, confetti, createButton, createIconButton, createMuteButton, createOverlay, createPanel, createPill, enterScene, goTo, speechBubble, typeText
 } from '../ui/widgets';
 
 type Image = GameObjects.Image;
@@ -109,16 +109,17 @@ export class Classroom extends Scene
 
         // One clue slot per level: bright once its poem word has been earned
         const count = STORY.levels.length;
-        const spacing = Math.min(90, 500 / count);
+        const spacing = Math.min(90, 420 / count);
         const size = Math.min(74, spacing - 6);
         STORY.levels.forEach((_, i) =>
         {
-            addAsset(this, 420 + i * spacing, 80, 'clue')
+            addAsset(this, 400 + i * spacing, 80, 'clue')
                 .setDisplaySize(size, size)
                 .setAlpha(progress.earnedClue(i) ? 1 : 0.25);
         });
 
         createMuteButton(this, GAME_WIDTH - 80, 80);
+        createIconButton(this, GAME_WIDTH - 205, 80, '🎮', () => goTo(this, 'Arcade'));
         if (progress.testUnlock) addTestBadge(this);
     }
 

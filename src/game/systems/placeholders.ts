@@ -358,7 +358,7 @@ const drawBucket: Drawer = (ctx, w, h) =>
 };
 
 // ---------------------------------------------------------------------------
-// Maze, puzzle, rebus, surprise
+// Road crossing, puzzle, rebus, surprise
 // ---------------------------------------------------------------------------
 
 function heartPath (ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number)
@@ -371,14 +371,89 @@ function heartPath (ctx: CanvasRenderingContext2D, cx: number, cy: number, size:
     ctx.closePath();
 }
 
-const drawHeart: Drawer = (ctx, w, h) =>
+/** Emoji squeezed to fill a wide box (vehicles), with a soft shadow underneath. */
+const emojiFit = (char: string): Drawer => (ctx, w, h) =>
 {
-    const g = ctx.createRadialGradient(w * 0.38, h * 0.35, 4, w / 2, h / 2, w / 2);
-    g.addColorStop(0, '#ff9aa8');
-    g.addColorStop(1, '#e5484d');
-    heartPath(ctx, w / 2, h / 2 + 4, w * 0.9);
-    ctx.fillStyle = g; ctx.fill();
-    ctx.lineWidth = 4; ctx.strokeStyle = '#b8323a'; ctx.stroke();
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.ellipse(w / 2, h * 0.86, w * 0.42, h * 0.1, 0, 0, Math.PI * 2); ctx.fill();
+    const size = h * 0.92;
+    // Colour emoji inherit the fill's alpha in some browsers: reset it after the translucent shadow
+    ctx.fillStyle = '#000000';
+    ctx.save();
+    ctx.translate(w / 2, h / 2);
+    ctx.scale((w * 0.96) / size, 1);
+    ctx.font = `${Math.floor(size)}px ${FONTS.emoji}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(char, 0, size * 0.04);
+    ctx.restore();
+};
+
+/** Side view of a car facing left (emoji cars face different ways on different phones). */
+const drawCar = (body: string, options: { taxi?: boolean; tall?: boolean } = {}): Drawer => (ctx, w, h) =>
+{
+    const wheelR = h * 0.17, groundY = h - 6, bodyBottom = groundY - wheelR * 0.9;
+    const bodyTop = h * (options.tall ? 0.42 : 0.5);
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.ellipse(w / 2, groundY - 2, w * 0.46, h * 0.07, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Cabin with windows, then the body
+    const cabinL = w * 0.24, cabinR = w * (options.tall ? 0.9 : 0.78), cabinTop = h * (options.tall ? 0.1 : 0.16);
+    ctx.fillStyle = body;
+    roundRect(ctx, cabinL, cabinTop, cabinR - cabinL, bodyTop - cabinTop + 10, 18); ctx.fill();
+    ctx.fillStyle = '#bfe6ff';
+    const winTop = cabinTop + 9, winH = bodyTop - cabinTop - 12, mid = (cabinL + cabinR) / 2;
+    roundRect(ctx, cabinL + 10, winTop, mid - cabinL - 15, winH, 8); ctx.fill();
+    roundRect(ctx, mid + 5, winTop, cabinR - mid - 15, winH, 8); ctx.fill();
+    ctx.fillStyle = body;
+    roundRect(ctx, 6, bodyTop, w - 12, bodyBottom - bodyTop, 20); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(20, bodyTop + 8, w - 40, 6);
+
+    if (options.taxi)
+    {
+        ctx.fillStyle = '#2b2a33';
+        for (let x = 20; x < w - 30; x += 28) ctx.fillRect(x, bodyTop + 22, 14, 10);
+        ctx.fillStyle = '#fff3b0'; roundRect(ctx, mid - 20, cabinTop - 14, 40, 16, 5); ctx.fill();
+    }
+
+    // Headlight at the front (left), tail light at the back
+    circle(ctx, 16, bodyTop + 22, 9, '#fff3b0');
+    ctx.fillStyle = '#e5484d'; ctx.fillRect(w - 16, bodyTop + 14, 8, 16);
+    for (const x of [w * 0.24, w * 0.76])
+    {
+        circle(ctx, x, groundY - wheelR, wheelR, '#22232a');
+        circle(ctx, x, groundY - wheelR, wheelR * 0.45, '#c9ccd4');
+    }
+};
+
+/** Delivery truck facing left: cab at the front, big box behind. */
+const drawTruck: Drawer = (ctx, w, h) =>
+{
+    const wheelR = h * 0.16, groundY = h - 6, chassisY = groundY - wheelR * 0.9;
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.ellipse(w / 2, groundY - 2, w * 0.48, h * 0.07, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#ffc93c'; roundRect(ctx, w * 0.3, 6, w * 0.68, chassisY - 6, 12); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(w * 0.34, h * 0.42, w * 0.6, 8);
+    ctx.fillStyle = COLORS.secondary; roundRect(ctx, 6, h * 0.3, w * 0.28, chassisY - h * 0.3, 16); ctx.fill();
+    ctx.fillStyle = '#bfe6ff'; roundRect(ctx, 16, h * 0.36, w * 0.14, h * 0.22, 8); ctx.fill();
+    circle(ctx, 16, chassisY - 16, 8, '#fff3b0');
+    for (const x of [w * 0.14, w * 0.62, w * 0.84])
+    {
+        circle(ctx, x, groundY - wheelR, wheelR, '#22232a');
+        circle(ctx, x, groundY - wheelR, wheelR * 0.45, '#c9ccd4');
+    }
+};
+
+/** The teacher carrying the baby, seen from above: a bright disc so it stands out on the road. */
+const drawCrossingPlayer: Drawer = (ctx, w, h) =>
+{
+    const r = w / 2 - 6;
+    circle(ctx, w / 2, h / 2 + 4, r, 'rgba(0,0,0,0.3)');
+    circle(ctx, w / 2, h / 2, r, '#ffd6e0');
+    ctx.lineWidth = 8; ctx.strokeStyle = COLORS.primary;
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, r - 4, 0, Math.PI * 2); ctx.stroke();
+    emoji('👶', 0.62)(ctx, w, h);
 };
 
 /** A cheerful picture with faint numbers, so the placeholder puzzle is solvable. Swap in a photo! */
@@ -502,16 +577,34 @@ const DRAWERS: Record<AssetKey, Drawer> = {
     'face-palette': emoji('🎨'),
     'coin': drawCoin,
     'bucket': drawBucket,
-    'item-swim': emoji('🏊'),
+    'bomb': emoji('💣', 0.85),
+    'item-pray': emoji('🤲'),
+    'item-kind-words': emoji('💬'),
+    'item-respect': emoji('🤝'),
+    'item-sport': emoji('⚽'),
     'item-read': emoji('📖'),
-    'item-run': emoji('🏃'),
-    'item-music': emoji('🎵'),
-    'item-fruit': emoji('🍓'),
-    'item-alcohol': emoji('🍺'),
-    'item-pork': emoji('🥓'),
+    'item-hike': emoji('🥾'),
+    'item-family': emoji('👪'),
     'item-smoke': emoji('🚬'),
-    'heart': drawHeart,
-    'maze-exit': emoji('🏁'),
+    'item-alcohol': emoji('🍺'),
+    'item-drugs': emoji('💊'),
+    'item-gamble': emoji('🎰'),
+    'item-fight': emoji('👊'),
+    'item-steal': emoji('🦹'),
+    'item-lie': emoji('🤥'),
+    'item-cheat': emoji('📝'),
+    'item-gossip': emoji('🗣️'),
+    'crossing-player': drawCrossingPlayer,
+    'crossing-goal': emoji('🏫', 0.85),
+    'baby-bottle': emoji('🍼'),
+    'car-red': drawCar('#e5484d'),
+    'car-taxi': drawCar('#ffc93c', { taxi: true }),
+    'car-suv': drawCar('#3d8bfd', { tall: true }),
+    'truck': drawTruck,
+    'motorbike': emojiFit('🏍️'),
+    'bicycle': emojiFit('🚲'),
+    'scooter': emojiFit('🛴'),
+    'dog': emojiFit('🐕'),
     'puzzle-image': drawPuzzleImage,
     'hands': drawHands,
     'speaker': drawSpeaker,

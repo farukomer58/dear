@@ -2,7 +2,7 @@ import { GameObjects, Utils } from 'phaser';
 import { STORY } from '../../config/story';
 import { COLORS, GAME_WIDTH, chalkStyle, textStyle, toNum } from '../../config/theme';
 import { sfx, vibrate } from '../../systems/sfx';
-import { burst, createButton, createPanel } from '../../ui/widgets';
+import { burst, createButton, createPanel, floatText } from '../../ui/widgets';
 import { BaseMinigame } from './BaseMinigame';
 
 export interface QuizQuestion
@@ -21,6 +21,12 @@ export interface QuizSettings
     /** Correct answers needed to win. The round ends early once it's reached or out of reach. */
     correctToWin: number;
     secondsPerQuestion: number;
+    /** One-time joker per round that hides two wrong answers. */
+    fiftyFifty: boolean;
+    /** One-time joker per round that adds this many seconds to the current question. 0 = no joker. */
+    extraTime: number;
+    /** A "streak" cheer appears from this many correct answers in a row. */
+    streakFrom: number;
     questions: QuizQuestion[];
 }
 
@@ -28,8 +34,9 @@ const ANSWER_TOP = 1000;
 const ANSWER_STEP = 190;
 const ANSWER_W = 900;
 const ANSWER_H = 150;
+const JOKER_Y = 1775;
 
-/** Multiple choice with a timer per question. */
+/** Multiple choice with a timer per question, two one-time jokers and streak cheers. */
 export class QuizGame extends BaseMinigame<QuizSettings>
 {
     private round: QuizQuestion[];
@@ -40,6 +47,7 @@ export class QuizGame extends BaseMinigame<QuizSettings>
     private counter: GameObjects.Text;
     private questionText: GameObjects.Text;
     private answerObjects: GameObjects.GameObject[];
+    private streak: number;
 
     constructor ()
     {
@@ -55,6 +63,8 @@ export class QuizGame extends BaseMinigame<QuizSettings>
         this.wrong = 0;
         this.answered = true;
         this.answerObjects = [];
+        this.streak = 0;
+        this.createJokers();
 
         this.counter = this.add.text(GAME_WIDTH / 2, 370, '', chalkStyle(52, { color: COLORS.accent })).setOrigin(0.5);
         createPanel(this, GAME_WIDTH / 2, 640, 960, 380);
@@ -99,6 +109,40 @@ export class QuizGame extends BaseMinigame<QuizSettings>
         });
     }
 
+    private createJokers ()
+    {
+        const { fiftyFifty, extraTime } = this.settings;
+        const jokers: [string, () => boolean][] = [];
+        if (fiftyFifty) jokers.push([STORY.ui.quizFiftyFifty, () => this.useFiftyFifty()]);
+        if (extraTime > 0) jokers.push([STORY.ui.quizExtraTime(extraTime), () => { this.addSeconds(extraTime); return true; }]);
+
+        const width = 420, spacing = 470;
+        jokers.forEach(([label, use], i) =>
+        {
+            const x = GAME_WIDTH / 2 + (i - (jokers.length - 1) / 2) * spacing;
+            const button = createButton(this, x, JOKER_Y, label, () =>
+            {
+                if (!this.isPlaying || this.answered || !use()) return;
+                sfx.secret();
+                button.disableInteractive();
+                this.tweens.add({ targets: button, alpha: 0.35, scale: 0.92, duration: 200 });
+            }, { width, height: 120, fontSize: 48, color: COLORS.accent, shade: '#d9a21b', textColor: COLORS.ink });
+        });
+    }
+
+    /** Fades out two wrong answers of the current question. */
+    private useFiftyFifty ()
+    {
+        const wrong = Utils.Array.Shuffle(this.answerObjects.filter(obj =>
+            obj instanceof GameObjects.Container && obj.getData('correct') === false));
+        for (const button of wrong.slice(0, 2) as GameObjects.Container[])
+        {
+            button.disableInteractive();
+            this.tweens.add({ targets: button, alpha: 0.15, duration: 250 });
+        }
+        return wrong.length > 0;
+    }
+
     protected onTimeUp ()
     {
         this.onAnswer(false);
@@ -123,13 +167,19 @@ export class QuizGame extends BaseMinigame<QuizSettings>
         if (isCorrect)
         {
             this.correct++;
+            this.streak++;
             sfx.good();
             vibrate(20);
             burst(this, GAME_WIDTH / 2, y ?? 0, COLORS.success, 10);
+            if (this.streak >= this.settings.streakFrom)
+            {
+                floatText(this, GAME_WIDTH / 2, 840, STORY.ui.quizStreak(this.streak), COLORS.accent, 64);
+            }
         }
         else
         {
             this.wrong++;
+            this.streak = 0;
             sfx.bad();
             vibrate(120);
         }

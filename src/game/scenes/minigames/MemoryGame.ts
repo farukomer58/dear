@@ -1,8 +1,9 @@
 import { GameObjects, Utils } from 'phaser';
 import type { AssetKey } from '../../config/assets';
-import { GAME_WIDTH } from '../../config/theme';
+import { STORY } from '../../config/story';
+import { COLORS, GAME_WIDTH } from '../../config/theme';
 import { sfx, vibrate } from '../../systems/sfx';
-import { addAsset, burst } from '../../ui/widgets';
+import { addAsset, burst, floatText } from '../../ui/widgets';
 import { BaseMinigame, PLAY_AREA } from './BaseMinigame';
 
 export interface MemorySettings
@@ -12,6 +13,12 @@ export interface MemorySettings
     columns: number;
     /** Seconds to find all pairs. */
     timeLimit: number;
+    /** All cards are shown face up this long (ms) before the timer starts. 0 = no peek. */
+    previewMs: number;
+    /** Seconds added for every match made right after another match (2nd, 3rd... in a row). */
+    comboBonus: number;
+    /** After every N matches the remaining cards swap places. 0 = never. */
+    shuffleEvery: number;
 }
 
 interface Card
@@ -24,13 +31,19 @@ interface Card
     matched: boolean;
 }
 
-/** Classic pairs game: find every matching pair before the time runs out. */
+/**
+ * Pairs game with a twist: a short peek at the start, bonus time for back-to-back matches,
+ * and the remaining cards shuffle every few matches so memory alone isn't enough.
+ */
 export class MemoryGame extends BaseMinigame<MemorySettings>
 {
     private cards: Card[];
     private picked: Card[];
     private matches: number;
     private totalPairs: number;
+    private streak: number;
+    /** Blocks taps during the peek and while cards shuffle. */
+    private locked: boolean;
 
     constructor ()
     {
@@ -44,6 +57,8 @@ export class MemoryGame extends BaseMinigame<MemorySettings>
         this.cards = [];
         this.picked = [];
         this.matches = 0;
+        this.streak = 0;
+        this.locked = true;
         this.totalPairs = faces.length;
 
         const { columns } = this.settings;
@@ -80,12 +95,26 @@ export class MemoryGame extends BaseMinigame<MemorySettings>
 
     protected startGame ()
     {
-        this.startTimer(this.settings.timeLimit);
+        const { previewMs, timeLimit } = this.settings;
+        const begin = () =>
+        {
+            this.locked = false;
+            this.startTimer(timeLimit);
+        };
+        if (previewMs <= 0) return begin();
+
+        floatText(this, GAME_WIDTH / 2, PLAY_AREA.top + 170, STORY.ui.memoryPeek, COLORS.accent, 60);
+        for (const card of this.cards) this.flip(card, true);
+        this.time.delayedCall(previewMs, () =>
+        {
+            for (const card of this.cards) this.flip(card, false);
+            this.time.delayedCall(250, begin);
+        });
     }
 
     private onCardTap (card: Card)
     {
-        if (!this.isPlaying || card.open || card.matched || this.picked.length >= 2) return;
+        if (!this.isPlaying || this.locked || card.open || card.matched || this.picked.length >= 2) return;
 
         this.flip(card, true);
         this.picked.push(card);
@@ -98,6 +127,7 @@ export class MemoryGame extends BaseMinigame<MemorySettings>
         }
         else
         {
+            this.streak = 0;
             this.time.delayedCall(800, () =>
             {
                 this.flip(a, false);
@@ -122,7 +152,46 @@ export class MemoryGame extends BaseMinigame<MemorySettings>
             burst(this, card.container.x, card.container.y, undefined, 6);
         }
 
+        this.streak++;
+        const { comboBonus, shuffleEvery } = this.settings;
+        if (this.streak >= 2 && comboBonus > 0)
+        {
+            this.addSeconds(comboBonus);
+            sfx.coin();
+            floatText(this, (a.container.x + b.container.x) / 2, (a.container.y + b.container.y) / 2,
+                STORY.ui.memoryCombo(this.streak, comboBonus), COLORS.accent, 54);
+        }
+
         if (this.matches === this.totalPairs) this.time.delayedCall(500, () => this.win());
+        else if (shuffleEvery > 0 && this.matches % shuffleEvery === 0 && this.totalPairs - this.matches >= 2)
+        {
+            this.time.delayedCall(450, () => this.shuffleRemaining());
+        }
+    }
+
+    /** The unmatched cards wobble, then fly to each other's places. */
+    private shuffleRemaining ()
+    {
+        if (!this.isPlaying) return;
+        this.locked = true;
+        floatText(this, GAME_WIDTH / 2, PLAY_AREA.top + 170, STORY.ui.memoryShuffle, COLORS.primary, 60);
+        sfx.secret();
+
+        const remaining = this.cards.filter(c => !c.matched);
+        const spots = Utils.Array.Shuffle(remaining.map(c => ({ x: c.container.x, y: c.container.y })));
+        remaining.forEach((card, i) =>
+        {
+            this.tweens.chain({
+                targets: card.container,
+                tweens: [
+                    { angle: { from: -6, to: 6 }, duration: 70, yoyo: true, repeat: 3 },
+                    { angle: 0, scale: 0.8, duration: 120 },
+                    { x: spots[i].x, y: spots[i].y, duration: 420, ease: 'Cubic.InOut' },
+                    { scale: 1, duration: 140, ease: 'Back.Out' }
+                ]
+            });
+        });
+        this.time.delayedCall(1100, () => { this.locked = false; });
     }
 
     private flip (card: Card, open: boolean)

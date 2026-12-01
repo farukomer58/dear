@@ -1,12 +1,14 @@
 import { AUTO, Game, Scale, Types } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from './config/theme';
+import { Arcade } from './scenes/Arcade';
 import { Boot } from './scenes/Boot';
 import { Classroom } from './scenes/Classroom';
 import { Finale } from './scenes/Finale';
 import { Surprise } from './scenes/Surprise';
 import { Title } from './scenes/Title';
+import { ARCADE_SCENES } from './scenes/minigames/arcadeScenes';
 import { CatchGame } from './scenes/minigames/CatchGame';
-import { MazeGame } from './scenes/minigames/MazeGame';
+import { CrossingGame } from './scenes/minigames/CrossingGame';
 import { MemoryGame } from './scenes/minigames/MemoryGame';
 import { ProverbGame } from './scenes/minigames/ProverbGame';
 import { QuizGame } from './scenes/minigames/QuizGame';
@@ -30,8 +32,9 @@ const config: Types.Core.GameConfig = {
     // Every scene must be listed here. New minigames go in this list too.
     scene: [
         Boot, Title, Classroom,
-        MemoryGame, TapRushGame, CatchGame, MazeGame, SlidePuzzleGame, RecipeGame, QuizGame, ProverbGame,
-        Finale, Surprise
+        MemoryGame, TapRushGame, CatchGame, CrossingGame, SlidePuzzleGame, RecipeGame, QuizGame, ProverbGame,
+        Finale, Surprise,
+        Arcade, ...ARCADE_SCENES
     ]
 };
 

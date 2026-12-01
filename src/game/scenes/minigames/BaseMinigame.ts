@@ -1,15 +1,27 @@
 import { GameObjects, Scene, Time } from 'phaser';
-import { STORY, type LevelDef } from '../../config/story';
+import { ARCADE_GAMES, ARCADE_UI, arcadeGame } from '../../config/arcade';
+import type { AssetKey } from '../../config/assets';
+import { STORY } from '../../config/story';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, chalkStyle, textStyle } from '../../config/theme';
-import { progress } from '../../systems/progress';
+import { arcadeProgress, progress } from '../../systems/progress';
 import { sfx, vibrate } from '../../systems/sfx';
 import {
     addAsset, confetti, createButton, createIconButton, createOverlay, createPanel, createPill, enterScene, goTo
 } from '../../ui/widgets';
 
+/** Story lessons pass `levelIndex`; the arcade (Oyun Salonu) passes `arcadeId` instead. */
 export interface MinigameData
 {
-    levelIndex: number;
+    levelIndex?: number;
+    arcadeId?: string;
+}
+
+/** What the shell needs to know about the game being played, from a story level or an arcade entry. */
+export interface GameInfo
+{
+    title: string;
+    howToPlay: string;
+    background?: AssetKey;
 }
 
 /** Play area below the HUD, for subclasses that place things at random positions. */
@@ -30,11 +42,14 @@ export const PLAY_AREA = { top: 330, bottom: GAME_HEIGHT - 120, left: 100, right
  */
 export abstract class BaseMinigame<TSettings> extends Scene
 {
-    protected level: LevelDef;
+    protected level: GameInfo;
     protected settings: TSettings;
     protected isPlaying = false;
+    /** Set by a game to show a line (score, time...) on the win screen in the arcade. */
+    protected resultNote = '';
 
-    private levelIndex = 0;
+    private storyLevelIndex = 0;
+    private arcadeId?: string;
     private leftPill: GameObjects.Text;
     private rightPill: GameObjects.Text;
     private secondsLeft = 0;
@@ -45,11 +60,25 @@ export abstract class BaseMinigame<TSettings> extends Scene
 
     init (data: MinigameData)
     {
-        this.levelIndex = data?.levelIndex ?? 0;
-        this.level = STORY.levels[this.levelIndex];
-        this.settings = this.level.settings as TSettings;
+        this.arcadeId = data?.arcadeId;
+        this.storyLevelIndex = data?.levelIndex ?? 0;
+        const source = this.arcadeId ? arcadeGame(this.arcadeId) : undefined;
+        const level = source ?? STORY.levels[this.storyLevelIndex];
+        if (!source) this.arcadeId = undefined;
+        this.level = level;
+        this.settings = level.settings as TSettings;
         this.isPlaying = false;
         this.timer = undefined;
+        this.resultNote = '';
+    }
+
+    /** True when started from the arcade menu: no clue, results go to the arcade. */
+    protected get inArcade () { return this.arcadeId !== undefined; }
+
+    private backToMenu ()
+    {
+        if (this.arcadeId) goTo(this, 'Arcade', { focus: this.arcadeId });
+        else goTo(this, 'Classroom');
     }
 
     create ()
@@ -67,7 +96,7 @@ export abstract class BaseMinigame<TSettings> extends Scene
 
     private buildHud ()
     {
-        createIconButton(this, 100, 100, '✕', () => goTo(this, 'Classroom'));
+        createIconButton(this, 100, 100, '✕', () => this.backToMenu());
         const title = this.add.text(GAME_WIDTH / 2, 100, this.level.title, chalkStyle(76)).setOrigin(0.5);
         // Long titles shrink to stay clear of the close button
         if (title.width > 760) title.setScale(760 / title.width);
@@ -137,15 +166,24 @@ export abstract class BaseMinigame<TSettings> extends Scene
         const overlay = createOverlay(this).setDepth(90);
         const panel = createPanel(this, GAME_WIDTH / 2, GAME_HEIGHT / 2, 900, 900).setDepth(91);
 
-        const known = progress.earnedClue(this.levelIndex);
-        const clueLine = known ? ui.clueIntroKnown(known) : ui.clueIntroNew;
+        let clueLine: string;
+        if (this.arcadeId)
+        {
+            const wins = arcadeProgress.wins(this.arcadeId);
+            clueLine = wins ? ARCADE_UI.introWins(wins) : ARCADE_UI.introNew;
+        }
+        else
+        {
+            const known = progress.earnedClue(this.storyLevelIndex);
+            clueLine = known ? ui.clueIntroKnown(known) : ui.clueIntroNew;
+        }
 
         const title = this.add.text(0, -330, this.level.title, textStyle(80, { fontStyle: '700' })).setOrigin(0.5);
         if (title.width > 800) title.setScale(800 / title.width);
 
         panel.add([
             title,
-            this.add.text(0, -110, this.level.howToPlay, textStyle(50, {
+            this.add.text(0, -110, this.level.howToPlay, textStyle(this.level.howToPlay.length > 150 ? 42 : 50, {
                 color: COLORS.inkSoft, wordWrap: { width: 760, useAdvancedWrap: true }
             })).setOrigin(0.5),
             this.add.text(0, 120, clueLine, textStyle(42, {
@@ -186,11 +224,25 @@ export abstract class BaseMinigame<TSettings> extends Scene
     protected win ()
     {
         if (!this.endGame()) return;
-        progress.completeLevel(this.levelIndex);
         sfx.win();
         confetti(this);
 
-        const word = progress.earnedClue(this.levelIndex);
+        if (this.arcadeId)
+        {
+            const id = this.arcadeId;
+            arcadeProgress.recordWin(id);
+            const next = ARCADE_GAMES[(ARCADE_GAMES.findIndex(g => g.id === id) + 1) % ARCADE_GAMES.length];
+            this.showResult(ARCADE_UI.winTitle, this.resultNote || ARCADE_UI.winMessage, [
+                [ARCADE_UI.nextGame(next.emoji), () => goTo(this, next.scene, { arcadeId: next.id })],
+                [ARCADE_UI.playAgain, () => this.retry()],
+                [ARCADE_UI.backToArcade, () => this.backToMenu()]
+            ]);
+            return;
+        }
+
+        progress.completeLevel(this.storyLevelIndex);
+
+        const word = progress.earnedClue(this.storyLevelIndex);
         this.showResult(STORY.ui.winTitle, word ? STORY.ui.winMessage(word) : '', [
             [STORY.ui.continue, () => goTo(this, 'Classroom', { celebrate: true })]
         ]);
@@ -202,9 +254,9 @@ export abstract class BaseMinigame<TSettings> extends Scene
         sfx.lose();
         vibrate(200);
         this.cameras.main.shake(250, 0.008);
-        this.showResult(reason, STORY.ui.loseMessage, [
+        this.showResult(reason, this.arcadeId ? (this.resultNote || ARCADE_UI.loseMessage) : STORY.ui.loseMessage, [
             [STORY.ui.tryAgain, () => this.retry()],
-            [STORY.ui.backToClass, () => goTo(this, 'Classroom')]
+            [this.arcadeId ? ARCADE_UI.backToArcade : STORY.ui.backToClass, () => this.backToMenu()]
         ]);
     }
 
@@ -220,7 +272,26 @@ export abstract class BaseMinigame<TSettings> extends Scene
 
     private retry ()
     {
-        goTo(this, this.scene.key, { levelIndex: this.levelIndex });
+        goTo(this, this.scene.key, { levelIndex: this.storyLevelIndex, arcadeId: this.arcadeId });
+    }
+
+    /** Big text in the middle of the screen, e.g. "Seviye 2". Resolves when it has faded. */
+    protected banner (message: string, color: string = COLORS.accent, ms = 1100)
+    {
+        const text = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT / 2, message, chalkStyle(120, {
+            color, stroke: COLORS.ink, strokeThickness: 10, wordWrap: { width: 980, useAdvancedWrap: true }
+        })).setOrigin(0.5).setDepth(85).setScale(0.4).setAlpha(0);
+        if (text.width > 980) text.setScale(980 / text.width);
+        const scale = text.scale;
+        sfx.secret();
+        return new Promise<void>(resolve =>
+        {
+            this.tweens.add({ targets: text, scale: Math.max(scale, 1), alpha: 1, duration: 260, ease: 'Back.Out' });
+            this.tweens.add({
+                targets: text, alpha: 0, delay: ms - 250, duration: 250,
+                onComplete: () => { text.destroy(); resolve(); }
+            });
+        });
     }
 
     private showResult (title: string, message: string, actions: [string, () => void][])
@@ -228,7 +299,7 @@ export abstract class BaseMinigame<TSettings> extends Scene
         const overlay = createOverlay(this, 0).setDepth(100);
         this.tweens.add({ targets: overlay, fillAlpha: 0.65, duration: 300 });
 
-        const h = 560 + actions.length * 180;
+        const h = 520 + actions.length * 170;
         const panel = createPanel(this, GAME_WIDTH / 2, GAME_HEIGHT / 2, 900, h).setDepth(101);
         panel.add([
             this.add.text(0, -h / 2 + 110, title, textStyle(76, { fontStyle: '700' })).setOrigin(0.5),
@@ -240,7 +311,7 @@ export abstract class BaseMinigame<TSettings> extends Scene
         actions.forEach(([label, onClick], i) =>
         {
             const secondary = i > 0;
-            panel.add(createButton(this, 0, h / 2 - (actions.length - i) * 180 + 40, label, onClick, secondary
+            panel.add(createButton(this, 0, h / 2 - (actions.length - i) * 170 + 30, label, onClick, secondary
                 ? { color: COLORS.secondary, shade: COLORS.secondaryDark, width: 560, height: 130, fontSize: 52 }
                 : {}));
         });

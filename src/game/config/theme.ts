@@ -60,3 +60,16 @@ export function chalkStyle (size: number, overrides: Types.GameObjects.Text.Text
     // Padding stops the handwritten glyphs from being clipped at the text bounds
     return textStyle(size, { fontFamily: FONTS.chalk, fontStyle: 'normal', color: COLORS.chalk, padding: { x: 12, y: 6 }, ...overrides });
 }
+
+/** Bright, distinct colours for game pieces (balloons, tiles, pegs...). Order matters: index = piece colour. */
+export const PALETTE = ['#ff5d5d', '#3d8bfd', '#3fbf7f', '#ffc93c', '#b388eb', '#ff8fc7', '#4fd1d9', '#ff9f43'];
+
+/** Arcade menu: one accent colour per category id (see config/arcade.ts). */
+export const CATEGORY_COLORS: Record<string, string> = {
+    story: '#ff7a59',
+    action: '#3d8bfd',
+    puzzle: '#b388eb',
+    brain: '#3fbf7f',
+    learn: '#ffc93c',
+    ottoman: '#c9a96e'
+};

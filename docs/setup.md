@@ -20,6 +20,8 @@ Useful URL shortcuts while testing:
 | `?reset` | Wipe saved progress |
 | `?level=1` | Jump into challenge #1 (0-based, order of `levels` in `story.ts`) |
 | `?scene=Surprise` | Open any scene directly (`Finale` stays locked until all levels are won) |
+| `?scene=Arcade` | Open the Oyun Salonu (all minigames) |
+| `?game=mangala` | Start one arcade game by its `id` (see `src/game/config/arcade.ts`) |
 
 > `npm run dev` / `npm run build` also send an anonymous ping to Phaser (see `log.js`). Use the `-nolog` variants to avoid it.
 
@@ -31,7 +33,8 @@ All texts are in Turkish and live in this one file.
 - `ui`: every button and label (Başla, Süre doldu!, Tekrar dene...). Entries written as small
   functions, e.g. `` (n, total) => `Ders ${n} / ${total}` ``, insert a number or word; only edit the text part.
 - Per level: board `question`, `studentReplies`, `teacherReply`, `howToPlay`.
-- Per level `settings`: difficulty (time limits, goals, fall speed, maze size, shuffle moves...).
+- Per level `settings`: difficulty (time limits, goals, fall speed, bomb chance, traffic lanes, shuffle moves...).
+  - **Güvenli Geçiş** (`crossing`): `lanes` from bottom to top; each has a `ground` look, the `hazards` that move on it (texture keys), `speed` (negative = right to left) and `gap`. A lane without hazards is a safe pavement and acts as a checkpoint.
   - **Tarif Telaşı** (`recipe`): `ingredients` maps a name to an emoji; each dish in `dishes` lists the
     names of its ingredients (2–5). The other ingredients are used as wrong answers.
   - **İlmihal Yarışması** (`quiz`): `questions`, each with 4 `options` and `answer` = index of the right
@@ -46,6 +49,23 @@ All texts are in Turkish and live in this one file.
   your own message.** Use `\n` for line breaks; long text shrinks to fit.
 
 Colours and fonts live in `src/game/config/theme.ts`.
+
+### Oyun Salonu (arcade): `arcade.ts`, `arcadeContent.ts`, `gameText.ts`
+
+The title screen (top left) and the classroom (🎮, top right) open the **Oyun Salonu**: all 58 minigames,
+the 8 lessons plus 50 extra games, in tabs (Dersler, Aksiyon, Bulmaca, Zekâ, Öğren, Osmanlıca).
+They can be played any time, in any order; a win puts a ✓ on the card but never gives poem clues,
+so the story and the surprise stay untouched.
+
+- `src/game/config/arcade.ts`: the menu list. Reorder, rename or remove entries; `howToPlay` is the intro text.
+  Lessons appear through `fromStory()` and use their settings from `story.ts`.
+- `src/game/config/arcadeContent.ts`: difficulty and content of every arcade game (levels, speeds, lives,
+  word lists, questions). **Please double-check the learning content**, especially:
+  - **Osmanlıca**: `ELIFBA` (letters), `OTTOMAN_WORDS`, `OTTOMAN_SENTENCES` and `OTTOMAN_PROVERBS`
+    (`ottoman` = Arabic-script text, `reading` = transliteration, `answer` = the modern Turkish the player builds
+    word by word), `OTTOMAN_SPELLING` (each word's Ottoman letters in writing order). Add as many items as you like.
+  - `ESMA`, `TRUE_FALSE`, `OTTOMAN_HISTORY` and `INVENTIONS` (years), `CAPITALS`, `PLATES`, `ENGLISH_WORDS`.
+- `src/game/config/gameText.ts`: the in-game labels of the arcade games (`GT`).
 
 ## 3. Replace the placeholder art
 
@@ -63,9 +83,9 @@ What you may want to provide (sizes in game pixels; the screen is 1080 × 1920 p
 | Students (seen from behind) | `student-1..3` | 250×280 | Transparent PNG |
 | Clue icon | `clue` | 160×160 | The 8 slots at the top of the classroom |
 | Memory cards | `card-back`, `card-front`, `face-*` | 210 / 130 | Faces are drawn on top of `card-front` |
-| Tap challenge | `coin` | 220×220 | |
+| Star slicing | `coin`, `bomb` | 200 / 190 | |
 | Catch challenge | `bucket`, `item-*` | 300×210 / 130 | Item labels come from `story.ts`, so you can add or rename items there |
-| Maze | `heart`, `maze-exit` | 100×100 | |
+| Road crossing | `crossing-player`, `crossing-goal`, `baby-bottle`, `car-*`, `truck`, `motorbike`, `bicycle`, `scooter`, `dog` | see `assets.ts` | Vehicles and animals must face left (they are mirrored when moving right) |
 | **Puzzle photo** | `puzzle-image` | 960×960 | Any photo works; non-square photos are cropped to their centre square. The placeholder has faint numbers to help |
 | Proverb rebus | `hands`, `speaker` | 360×280 / 200 | `hands` is `public/assets/hands.svg` (two hands, silver and gold ring); replace it with another SVG or PNG |
 | Surprise screen | `surprise-bg`, `flower-1..3`, `petal` | 1080×1920 / 200 / 48×36 | |

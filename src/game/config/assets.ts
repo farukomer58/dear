@@ -47,23 +47,41 @@ export const ASSETS = {
     'face-ruler':    { file: '', width: 130, height: 130 },
     'face-palette':  { file: '', width: 130, height: 130 },
 
-    // Tap rush challenge
-    'coin':          { file: '', width: 220, height: 220 },
+    // Tap rush challenge (stars and bombs are thrown up, slice the stars)
+    'coin':          { file: '', width: 200, height: 200 },
+    'bomb':          { file: '', width: 190, height: 190 },
 
     // Catch challenge
     'bucket':        { file: '', width: 300, height: 210 },
-    'item-swim':     { file: '', width: 130, height: 130 },
+    'item-pray':     { file: '', width: 130, height: 130 },
+    'item-kind-words': { file: '', width: 130, height: 130 },
+    'item-respect':  { file: '', width: 130, height: 130 },
+    'item-sport':    { file: '', width: 130, height: 130 },
     'item-read':     { file: '', width: 130, height: 130 },
-    'item-run':      { file: '', width: 130, height: 130 },
-    'item-music':    { file: '', width: 130, height: 130 },
-    'item-fruit':    { file: '', width: 130, height: 130 },
-    'item-alcohol':  { file: '', width: 130, height: 130 },
-    'item-pork':     { file: '', width: 130, height: 130 },
+    'item-hike':     { file: '', width: 130, height: 130 },
+    'item-family':   { file: '', width: 130, height: 130 },
     'item-smoke':    { file: '', width: 130, height: 130 },
+    'item-alcohol':  { file: '', width: 130, height: 130 },
+    'item-drugs':    { file: '', width: 130, height: 130 },
+    'item-gamble':   { file: '', width: 130, height: 130 },
+    'item-fight':    { file: '', width: 130, height: 130 },
+    'item-steal':    { file: '', width: 130, height: 130 },
+    'item-lie':      { file: '', width: 130, height: 130 },
+    'item-cheat':    { file: '', width: 130, height: 130 },
+    'item-gossip':   { file: '', width: 130, height: 130 },
 
-    // Maze challenge (the maze itself is drawn in code)
-    'heart':         { file: '', width: 100, height: 100 },
-    'maze-exit':     { file: '', width: 100, height: 100 },
+    // Road crossing challenge. Vehicles and animals should face LEFT (they are mirrored when driving right).
+    'crossing-player': { file: '', width: 110, height: 110 },
+    'crossing-goal': { file: '', width: 120, height: 110 },
+    'baby-bottle':   { file: '', width: 80, height: 80 },
+    'car-red':       { file: '', width: 190, height: 105 },
+    'car-taxi':      { file: '', width: 190, height: 105 },
+    'car-suv':       { file: '', width: 210, height: 110 },
+    'truck':         { file: '', width: 300, height: 115 },
+    'motorbike':     { file: '', width: 150, height: 100 },
+    'bicycle':       { file: '', width: 140, height: 100 },
+    'scooter':       { file: '', width: 120, height: 100 },
+    'dog':           { file: '', width: 130, height: 100 },
 
     // Slide puzzle: square photo, cut into tiles in game. Any square image works.
     'puzzle-image':  { file: '', width: 960, height: 960 },

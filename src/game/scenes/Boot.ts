@@ -1,5 +1,6 @@
 import { Scene } from 'phaser';
 import { ASSETS, type AssetEntry, type AssetKey } from '../config/assets';
+import { arcadeGame } from '../config/arcade';
 import { STORY } from '../config/story';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, toNum } from '../config/theme';
 import { createPlaceholderTexture } from '../systems/placeholders';
@@ -12,6 +13,7 @@ import { progress } from '../systems/progress';
  *   ?level=1        jump straight into challenge #1 (0-based index into STORY.levels)
  *   ?scene=Finale   start any scene by key
  *   ?reset          wipe saved progress
+ *   ?game=balloons  start an arcade game by its id (see config/arcade.ts)
  */
 export class Boot extends Scene
 {
@@ -53,6 +55,13 @@ export class Boot extends Scene
         if (params.has('level') && STORY.levels[levelIndex])
         {
             this.scene.start(STORY.levels[levelIndex].scene, { levelIndex });
+            return;
+        }
+
+        const arcade = arcadeGame(params.get('game') ?? '');
+        if (arcade)
+        {
+            this.scene.start(arcade.scene, { arcadeId: arcade.id });
             return;
         }
 
